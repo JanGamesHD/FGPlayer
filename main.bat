@@ -1,6 +1,6 @@
 @echo off
 color c
-echo FGPlayer (Public Beta v.1.30_27)
+echo FGPlayer (Public Beta v.1.31)
 if exist langs\init.txt type langs\init.txt && goto afterinitmsg
 echo Please wait. Initializing FGPlayer...
 if exist LANG.bat echo Loading LANG.bat file ... && call LANG.bat
@@ -134,12 +134,12 @@ set sessiondate=%sessiondate:Sun =%
 if exist STATS\lastsession.txt goto verifysession
 :aftersessioncheck
 echo %sessiondate%>STATS\lastsession.txt
-set useragent=FGPlayer/1.30 Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36 Edg/136.0.0.0
+set useragent=FGPlayer/1.31 Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36 Edg/136.0.0.0
 if exist langs\readyfile.txt type langs\readyfile.txt && goto wffg
 echo Done. Please start Fall Guys
 echo Report any bugs you encounter to https://github.com/JanGamesHD/FGPlayer/issues
 echo Note: If you restart Fall Guys, please restart FGPlayer to reset the log file position.
-set skipwaitforfallguyslaunch=0
+if not defined skipwaitforfallguyslaunch set skipwaitforfallguyslaunch=0
 :wffg
 timeout 1 >NUL
 rem If you arent running Fall Guys on the host device, you can use this to bypass the "Please start Fall Guys" prompt.
@@ -194,6 +194,7 @@ echo a>quittimer.sys
 set blockrewards=0
 set completedunimapdetection=0
 if exist roundlist.sys del roundlist.sys /Q /F >NUL
+if defined launchskipcode goto %launchskipcode%
 :general_waitingarea
 if defined genwaitarearest timeout %genwaitarearest% >NUL
 if not defined genwaitarearest if %lonelyingamesystem%==1 timeout 1 >NUL
@@ -279,7 +280,7 @@ if exist TEMP_nomagic.gen find "SessionAssignment" TEMP_nomagic.gen >nul
 set errorhere=%errorlevel%
 if %errorhere%==0 if %mm.ranonce%==1 set localtext.mmemptystring=%text.mmsessionassignment% && color e
 if not %errorhere%==0 set localtext.mmemptystring=%text.mmemptystring%
-if %mm.ranonce%==0 set set localtext.mmemptystring=%text.mmemptystring%
+if %mm.ranonce%==0 set localtext.mmemptystring=%text.mmemptystring%
 cls
 if %currentmatchplayers%==null if %bypassattempt%==0 echo %localtext.mmemptystring%
 if not %currentmatchplayers%==null echo %text.mmcurrentplayers%: %currentmatchplayers% (%curtime%, %minutes%:%seconds%)
@@ -331,6 +332,8 @@ rem copy "%userprofile%\AppData\LocalLow\Mediatonic\FallGuys_client\Player.log" 
 more /e +%lines% "%logfile%" >TEMP.gen
 find "​[Network] Client connected" TEMP.gen >NUL
 if %errorlevel%==0 goto cur_loggingingameserver
+find /i "[GameStateMachine] Replacing FGClient.StateDisconnectingFromServer with FGClient.StateMainMenu" TEMP.gen >NUL
+if %errorlevel%==0 goto cur_cancelledmatchmaking
 find /i "Welcome received" TEMP.gen >NUL
 if not %errorlevel%==0 goto cur_waitforlogin
 :cur_loggingingameserver
@@ -474,12 +477,15 @@ if %dotcount% LEQ 300 set /a dotcount=%dotcount%+1
 find /i "[ClientGameManager] GameLevelLoaded" TEMP.gen >NUL
 if not %errorlevel%==0 goto cur_waitformaploadtocomplete
 cls
-echo %text.loadingmap_done%
+rem echo %text.loadingmap_done%
+echo %ESC%[1;1H%text.maploaded_players%: -/%maxloadedplayers% - %text.maploaded_playersleft%: - - %text.maploaded_map%: !mapname!
 color e
 if exist private\fmedia.bat taskkill /F /IM fmedia.exe >NUL
 if not exist STATS\SESSION\ROUNDS\%gmncode%\ md STATS\SESSION\ROUNDS\%gmncode%
 if not exist STATS\ALLTIME\ROUNDS\%gmncode%\ md STATS\ALLTIME\ROUNDS\%gmncode%
 type nul>quittimer.sys
+set curloadedplayers=1
+set curloadedplayers2=0
 find /i "[StateGameLoading] Finished loading game level, assumed to be" TEMP.gen >mapresults1.sys
 For /F "UseBackQ Delims==" %%A In ("%cd%\mapresults1.sys") Do Set lastlinemap=%%A
 set lastlinemap2=%lastlinemap:~76%
@@ -921,7 +927,7 @@ goto cur_waitformaploadstart
 :showend
 cls
 echo %text.victory.victoryscreen%
-set skipmmclolor=1
+set skipmmcolor=1
 if %usereliminated%==1 goto lostshow2
 if %blockrewards%==1 goto showend_blockrewards
 goto cur_waitforrewards_decision
@@ -936,9 +942,11 @@ color 6
 set /a wins=%wins%+1
 echo %wins% >stats.wins.sys
 echo %text.victory.have% %wins% %text.victory.have2%.
+set endtext=%text.victory.have% %wins% %text.victory.have2%.
 echo !roundhistory!
 echo %text.victory.qualified%: %playersqualified%
-goto secretmm
+rem goto secretmm
+goto cur_waitrewards
 
 :lostshow
 if %issquad%==1 goto cur_waitforrewards_decision
@@ -950,9 +958,11 @@ echo %stats.eliminated% >stats.eliminated.sys
 :lostshow2
 cls
 echo %text.victory.lost%.
+set endtext=%text.victory.lost%.
 echo !roundhistory!
 echo %text.victory.qualified%: %playersqualified%
-goto secretmm
+rem goto secretmm
+goto cur_waitrewards
 
 :cur_clsmainmenu
 cls
@@ -1595,3 +1605,58 @@ if not %errorlevel%==0 goto cur_waitloginstep17
 cls
 echo Done! Updating log file ...
 goto cur_resettemp
+
+
+:cur_waitrewards
+echo %ESC%[1;1H%endtext% - Disconnecting ...
+more /e +%lines% "%logfile%" >TEMP.gen
+find /i "with FGClient.StateWaitingForRewards" TEMP.gen >nul
+if %errorlevel%==0 goto cur_waitrewards_screen2
+find /i "[StateWaitingForRewards] Rewards received, setting timeToWait to" TEMP.gen >nul
+if %errorlevel%==0 goto cur_gotrewards
+find /i "[StateMainMenu] Loading scene MainMenu" TEMP.gen >nul
+if %errorlevel%==0 goto secretmm
+find /i "with FGClient.StateRewardScreen" TEMP.gen >nul
+if %errorlevel%==0 goto cur_rewardsscreen
+find /i "[Network] Client disconnected" TEMP.gen >nul
+if not %errorlevel%==0 goto cur_waitrewards
+echo %ESC%[1;1H%endtext% - Waiting for rewards ...
+:cur_waitrewards_screen
+echo %ESC%[1;1H%endtext% - Victory Screen          
+:cur_waitrewards_screen_loop
+
+more /e +%lines% "%logfile%" >TEMP.gen
+
+find /i "with FGClient.StateWaitingForRewards" TEMP.gen >nul
+if not %errorlevel%==0 goto cur_waitrewards_screen_loop
+:cur_waitrewards_screen2
+echo %ESC%[1;1H%endtext% - Waiting for rewards ...
+:cur_waitrewards_screen3
+more /e +%lines% "%logfile%" >TEMP.gen
+find /i "with FGClient.StateRewardScreen" TEMP.gen >nul
+if %errorlevel%==0 goto cur_rewardsscreen
+find /i "[StateMainMenu] Loading scene MainMenu" TEMP.gen >nul
+if %errorlevel%==0 goto secretmm
+find /i "[StateWaitingForRewards] Rewards received, setting timeToWait to" TEMP.gen >nul
+if not %errorlevel%==0 goto cur_waitrewards_screen3
+echo %ESC%[1;1H%endtext% - Entering rewards screen ...
+:cur_gotrewards
+echo %ESC%[1;1H%endtext% - Entering rewards screen ...
+:cur_gotrewards2
+rem [GameStateMachine] Replacing FGClient.StateVictoryScreen with FGClient.StateWaitingForRewards
+rem [StateWaitingForRewards] Rewards received, setting timeToWait to 8s
+more /e +%lines% "%logfile%" >TEMP.gen
+find /i "[StateMainMenu] Loading scene MainMenu" TEMP.gen >nul
+if %errorlevel%==0 goto secretmm
+find /i "with FGClient.StateRewardScreen" TEMP.gen >nul
+if not %errorlevel%==0 goto cur_gotrewards2
+echo %ESC%[1;1H%endtext% - Rewards Screen               
+:cur_rewardsscreen
+echo %ESC%[1;1H%endtext% - Rewards Screen                  
+:cur_rewardsscreen2
+more /e +%lines% "%logfile%" >TEMP.gen
+rem [GameStateMachine] Replacing FGClient.StateWaitingForRewards with FGClient.StateRewardScreen
+find /i "[StateMainMenu] Loading scene MainMenu" TEMP.gen >nul
+if not %errorlevel%==0 goto cur_rewardsscreen2
+echo %ESC%[1;1H%endtext% - Main Menu           
+goto secretmm
