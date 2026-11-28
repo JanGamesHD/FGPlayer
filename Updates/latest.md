@@ -1,1 +1,2 @@
-- Fixed Crashes if you havent qualified in a round before ... how did I not figure out this edge case? ...
+- Added victory screen status messages (non-editable yet)
+- Hopefully fixed some issues regarding saving & loading of creative level stats.
