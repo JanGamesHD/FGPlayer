@@ -1,6 +1,6 @@
 @echo off
 color c
-echo FGPlayer (Public Beta v.1.31)
+echo FGPlayer (Public Beta v.1.32)
 if exist langs\init.txt type langs\init.txt && goto afterinitmsg
 echo Please wait. Initializing FGPlayer...
 if exist LANG.bat echo Loading LANG.bat file ... && call LANG.bat
@@ -134,7 +134,7 @@ set sessiondate=%sessiondate:Sun =%
 if exist STATS\lastsession.txt goto verifysession
 :aftersessioncheck
 echo %sessiondate%>STATS\lastsession.txt
-set useragent=FGPlayer/1.31 Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36 Edg/136.0.0.0
+set useragent=FGPlayer/1.32 Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36 Edg/136.0.0.0
 if exist langs\readyfile.txt type langs\readyfile.txt && goto wffg
 echo Done. Please start Fall Guys
 echo Report any bugs you encounter to https://github.com/JanGamesHD/FGPlayer/issues
@@ -680,6 +680,10 @@ rem echo BOTS
 find /i "[CameraDirector] Adding Spectator target ... (bots)" TEMP.gen >playerlistfile.log
 for /f "usebackq" %%b in (`type playerlistfile.log ^| find "" /v /c`) do set botplayers=%%b
 if not %botplayers% LEQ 0 set /a botplayers=%botplayers%-2
+find /i "[CameraDirector] Adding Spectator target ... (ports" TEMP.gen >playerlistfile.log
+for /f "usebackq" %%b in (`type playerlistfile.log ^| find "" /v /c`) do set botplayersagain=%%b
+if not %botplayersagain% LEQ 0 set /a botplayersagain=%botplayersagain%-2
+set /a botplayers=%botplayers%+%botplayersagain%
 if %botplayers% GTR 0 set playerlistings=%playerlistings% %text.platform.bots%: %botplayers% && echo %ESC%[1;1H%text.platform.map%: !mapname! - %text.platform.players%: %curloadedplayers% - %playerlistings:~1%
 if not defined playerlistings set playerlistings=Loading...
 rem echo %playerlistings%
