@@ -1,2 +1,1 @@
-- Added victory screen status messages (non-editable yet)
-- Hopefully fixed some issues regarding saving & loading of creative level stats.
+- Hopefully fixed bots not being picked up
